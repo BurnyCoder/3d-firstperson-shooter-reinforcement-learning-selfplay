@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- Local: static page shell for the interactive results site. Global: every number is drawn by app.js from
+     data/results.json, which scripts/build_readme_assets.py generates from committed evidence; nothing is typed here. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniStrike: self-play RL in an original 3D shooter — interactive results</title>
+  <meta name="description" content="Interactive Stage A results: PPO self-play from scratch in a fixed-spawn 1v1 duel, with baselines, controls, ablations, training curves and recorded test rounds.">
+  <link rel="stylesheet" href="style.css">
+  <!-- Plotly.js pinned with Subresource Integrity: https://plotly.com/javascript/getting-started/ ,
+       https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity -->
+  <script src="https://cdn.plot.ly/plotly-4.3.1.min.js" integrity="sha384-2dY9TdhIWbG8s33TJPPNN2Yo8Bn2ix8Ju4MmH3wjMYGsISIpKhitUz5QB1NO15i4" crossorigin="anonymous" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>MiniStrike: self-play reinforcement learning in an original 3D first-person shooter</h1>
+  <p class="byline">Libor “Burny” Burian · Hypercurious Lab · Stage A: fixed-spawn 1v1 duel ·
+    <a href="https://github.com/BurnyCoder/3d-firstperson-shooter-reinforcement-learning-selfplay">GitHub</a> ·
+    <a href="https://github.com/BurnyCoder/3d-firstperson-shooter-reinforcement-learning-selfplay/blob/main/reports/duel-fixed-v1/paper.pdf">Paper (PDF)</a> ·
+    <a href="https://huggingface.co/collections/BurnyCoder/ministrike-staged-shooter-self-play-6ada65970d163e293d48f3ad">Models</a></p>
+  <label class="toggle"><input type="checkbox" id="expert"> Expert wording</label>
+</header>
+<main>
+  <section id="summary">
+    <p data-lay="Bots start from random button presses and learn by playing frozen copies of their earlier selves. They learned to beat weak opponents almost every time, but a simple scripted bot that strafes and shoots still wins or draws most rounds against them, so all models stay experimental."
+       data-expert="PPO self-play from random initialization against a frozen snapshot pool, evaluated on held-out test worlds with argmax actions. The registered mean-improvement hypothesis holds across three independent seeds, but the moving-script acceptance gate fails, so every released model remains experimental."></p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section id="media">
+    <h2>Gameplay</h2>
+    <div class="media-row">
+      <figure><img src="media/duel-gameplay.gif" alt="Animated first-person clip of two copies of the trained seed 5101 bot dueling" width="640"><figcaption>First 10 s of the recording (GIF).</figcaption></figure>
+      <figure><video src="media/duel-gameplay.mp4" controls muted playsinline width="640"></video><figcaption>Full 24 s first-person video. Both bots use the seed 5101 checkpoint; illustrative only, not a benchmark.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="scores">
+    <h2>Method vs baselines and controls</h2>
+    <p class="note" data-lay="Score per round: win 1, draw ½, loss 0. Bars are the median of the 3 trained models; dots are the individual models. Dashed marks are the pass lines fixed before the experiment."
+       data-expert="Held-out test split, deterministic (argmax) actions, paired world seeds × both spawn ends for the random opponent; deterministic opponents yield one trajectory per spawn end per model. Bars: median over n = 3 independent models; dots: per-model scores; dashes: registered gates on the median."></p>
+    <div class="controls"><label>Show <select id="score-endpoint"><option value="both">before and after training</option><option value="final">after training only</option><option value="initial">before training only</option></select></label></div>
+    <div id="score-chart" class="chart" role="img" aria-label="Median and per-model test scores per opponent"></div>
+    <details><summary>Table view (wins / draws / losses per model)</summary><div id="score-table"></div></details>
+  </section>
+
+  <section id="contrasts">
+    <h2>Every registered test, including failures</h2>
+    <p class="note" data-lay="Each row is one experiment: the dot is the measured gain, the bar its 95% range, the tick mark the required gain. Green ✔ passed, red-orange ✘ failed. Rows on different splits are not comparable."
+       data-expert="Point estimates with 95% intervals. Validation rows: one training seed (5201), paired-match bootstrap conditional on fixed weights. Confirmation row: test split, Student-t over 3 independent models (2 df). Ticks: registered thresholds."></p>
+    <div id="contrast-chart" class="chart tall" role="img" aria-label="Forest plot of registered contrasts with thresholds"></div>
+  </section>
+
+  <section id="uncertainty">
+    <h2>Model-level uncertainty</h2>
+    <p class="note" data-lay="How much the headline gain would change if the bots were retrained: each dot is one independently trained bot; the bar is the 95% range for the average."
+       data-expert="Per-model final − initial primary score (n = 3) with the mean and its Student-t 95% interval (2 df, normality assumed); secondary stochastic-action evaluation shown separately. Three seeds are an initial experiment, not adequate power for small effects."></p>
+    <div id="uncertainty-chart" class="chart" role="img" aria-label="Per-model improvements and model-level interval"></div>
+  </section>
+
+  <section id="curves">
+    <h2>Training curves (3 confirmation seeds)</h2>
+    <p class="note" data-lay="How quantities changed during training. Losses alone do not prove the bot got better; the test scores above do that."
+       data-expert="Per-update values parsed from each seed's metrics.jsonl; rates are interval means after differencing cumulative counters; rewards are per arena step, not episode returns. Gaps mark undefined intervals."></p>
+    <div class="controls"><label>Metric <select id="curve-metric"></select></label></div>
+    <div id="curve-chart" class="chart" role="img" aria-label="Training curve for the selected metric"></div>
+  </section>
+
+  <section id="traces">
+    <h2>Recorded test rounds, tick by tick</h2>
+    <p class="note" data-lay="Replay of real recorded test rounds seen from above. Blue is the bot being tested, orange its opponent; arrows show where each one looks. Drag the slider to step through time."
+       data-expert="Prospectively fixed first test trace seed per opponent and spawn end (no selection), deterministic learner. Positions, yaw, health, ammo, visibility and decoded controls are copied from the recorded trace; nothing is re-simulated in the browser."></p>
+    <div class="controls">
+      <label>Model <select id="trace-seed"></select></label>
+      <label>Checkpoint <select id="trace-endpoint"><option value="final">after training</option><option value="initial">before training</option></select></label>
+      <label>Opponent <select id="trace-opponent"><option value="random">random actions</option><option value="initial">untrained policy</option><option value="scripted">moving script</option></select></label>
+      <label>Learner spawn end <select id="trace-side"><option value="0">0</option><option value="1">1</option></select></label>
+    </div>
+    <div class="controls"><button id="trace-play" type="button">Play</button>
+      <input id="trace-tick" type="range" min="0" value="0" aria-label="Tick"><span id="trace-time"></span></div>
+    <p id="trace-outcome" class="outcome"></p>
+    <div class="trace-row">
+      <div id="trace-map" class="chart square" role="img" aria-label="Top-down arena with both players"></div>
+      <div class="trace-side">
+        <div id="trace-health" class="chart small" role="img" aria-label="Health over time"></div>
+        <table id="trace-state"></table>
+      </div>
+    </div>
+  </section>
+
+  <section id="figures">
+    <h2>Paper in one image</h2>
+    <figure><img src="figures/paper-x-summary.png" alt="One-image summary of the paper" class="wide"></figure>
+    <figure><img src="figures/architecture.png" alt="Architecture diagram" class="wide"></figure>
+    <details><summary>Poster</summary><img src="figures/paper-poster.png" alt="Poster" class="wide"></details>
+  </section>
+
+  <section id="glossary">
+    <h2>Glossary</h2>
+    <dl id="glossary-list"></dl>
+  </section>
+
+  <section id="provenance">
+    <h2>Provenance</h2>
+    <p class="note">Every number above comes from these committed files (SHA-256 shown). Regenerate with <code>uv run python scripts/build_readme_assets.py</code>.</p>
+    <details><summary>Source files</summary><ul id="source-list"></ul></details>
+  </section>
+</main>
+</body>
+</html>

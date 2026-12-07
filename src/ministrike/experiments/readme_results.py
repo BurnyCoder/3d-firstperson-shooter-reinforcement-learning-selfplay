@@ -11,6 +11,7 @@ from pathlib import Path  # Local: repository-relative evidence paths.
 
 from ministrike.experiments.duel_evaluation import file_hash  # Local: bind each number to its source bytes.
 from ministrike.experiments.registration import read_json  # Local: the project's single UTF-8 JSON reader.
+from ministrike.learning.config import TrainConfig  # Local: registered defaults for runs that omit a field.
 from ministrike.learning.models import ActorNetwork, CentralCritic  # Local: read real layer widths, never typed copies.
 from ministrike.sim.constants import DT, HISTORY_LENGTH, OBS_LAYOUT, decode_actions  # Local: executable observation/action definitions.
 from ministrike.sim.specs import match_spec  # Local: real duel observation/action sizes.
@@ -22,6 +23,7 @@ OPPONENTS = ("random", "initial", "scripted")  # Local: frozen evaluation baseli
 GATES = {"diagnostic": .10, "confirmation": .20, "random": .70, "initial": .70, "scripted": .55, "elimination": .90}
 MATCH_CI = "paired-match bootstrap, one checkpoint pair"  # Local: conditional on fixed weights, not retraining.
 MODEL_CI = "Student-t over 3 independent models"  # Local: retraining variability under a normality assumption.
+MODES_CI = "paired-match bootstrap, three frozen checkpoints of one seed"  # Local: action-mode mean over R0/R1/R2 pilots.
 # Local: term, plain-language meaning, technical meaning, primary source (or None); global: README and site share it.
 GLOSSARY = (
     ("Self-play", "the bot practises against copies of itself",
@@ -35,7 +37,8 @@ GLOSSARY = (
     ("MAPPO", "one shared player brain plus a coach who sees the whole team",
      "shared-parameter actor with a centralized critic", "https://arxiv.org/abs/2103.01955"),
     ("Observer frame (egocentric)", "\"the enemy is ahead and to my left\" instead of map coordinates",
-     "visible relative positions rotated by the actor's own yaw before the first layer", None),
+     "visible relative positions rotated into the actor's right/up/forward view frame (own yaw and pitch) before the "
+     "first layer", None),
     ("Round score", "1 for a win, ½ for a draw, 0 for a loss",
      "per-round outcome score averaged equally over opponents and spawn ends", None),
     ("Validation / test", "practice exam used to pick a model / final exam opened once",
@@ -43,10 +46,12 @@ GLOSSARY = (
     ("Paired-match bootstrap CI", "how much the score would wobble if the same bot replayed different games",
      "percentile bootstrap over paired world seeds, conditional on fixed weights", None),
     ("Student-t CI over models", "how much the result would change if the bots were retrained from scratch",
-     "t interval over independent training seeds (n − 1 degrees of freedom)", "https://arxiv.org/abs/2108.13264"),
+     "t interval over independent training seeds (n − 1 degrees of freedom), normality assumed; few seeds make it "
+     "assumption-sensitive", "https://arxiv.org/abs/1806.08295"),
     ("Gate", "a pass mark fixed before seeing results", "preregistered threshold in the protocol or a dated amendment", None),
     ("Control / baseline / ablation", "comparisons that show whether training, not luck, did it",
-     "random and untrained policies (controls), moving script (baseline), single-change diagnostics (ablations)", None),
+     "random and untrained policies (controls), moving script (baseline), single-change interventions "
+     "(ablation-style diagnostics; only observer vs world input removes a component)", None),
     ("Arena step", "one simulation tick in one of the parallel arenas", "environment frames counted across all arenas", None),
 )
 
@@ -87,6 +92,14 @@ def load_results(root):
     deferred_configs = {run["run"]: load(f"reports/deferred-5v5/data/{run['run']}/config.json") for run in deferred["runs"]}
     pilot_configs = {name: load(f"{DUEL}/data/pilot-{name}/config.json") for name in pilots}  # Local: resolved settings.
     resume_config, observer_config = load("configs/duel-resume-control.json"), load("configs/duel-egocentric-R1.json")
+    power = load(f"{DUEL}/power.json")  # Local: prospective noncentral-t sensitivity published before confirmation.
+    world, egocentric = duration["recipes"]["control"]["final"]["baselines"], observer["final"]["baselines"]
+    external = observer["external_baselines"]  # Local: equal-weight opponents of the observer-vs-world contrast.
+    observer_parts = {name: {"delta": (egocentric[name]["score"] - world[name]["score"]) / len(external),
+                             "world": world[name]["score"], "observer": egocentric[name]["score"],
+                             "matches": egocentric[name]["matches"]} for name in external}
+    gain_parts = {name: sum(m["final"]["baselines"][name]["score"] - m["initial"]["baselines"][name]["score"]
+                            for m in models) / len(models) / len(OPPONENTS) for name in OPPONENTS}  # Local: equal weights.
     entropies = {run["output_dir"].split("/")[-2]: run["entropy_coefficient"] for run in duration_config["runs"]}
     pilot_steps, long_steps = pilot_config["runs"][0]["total_frames"], duration_config["runs"][0]["total_frames"]
     pairs = sum((path.with_suffix(".svg")).exists() for path in (root / "reports").rglob("*.png"))
@@ -97,6 +110,8 @@ def load_results(root):
                          "elimination": [eliminations, len(final_rounds)],
                          "stochastic_improvement": stochastic["mean_improvement"], "stochastic_ci95": stochastic["model_ci95"]},
         "contrasts": contrasts(pilots, modes, duration, observer, test, entropies, pilot_steps, long_steps),
+        "power": power, "observer_parts": observer_parts, "gain_parts": gain_parts,
+        "calibration_reward": TrainConfig().reward,  # Local: calibration runs omit reward, so the registered default applies.
         "pilots": pilots, "observer": observer, "calibration": calibration["selected"],
         "calibration_cells": len(calibration["cells"]), "resume": resume, "pilot_steps": pilot_steps,
         "long_steps": long_steps, "entropies": entropies, "gallery_pairs": pairs, "pilot_configs": pilot_configs,
@@ -117,7 +132,7 @@ def contrasts(pilots, modes, duration, observer, test, entropies, pilot_steps, l
     rows += [
         {"id": "A-DIAG-ACTION-MODES-1", "label": "Sampling vs argmax", "change": "learner samples actions instead of argmax; no training",
          "split": "validation", "models": "1 seed × 3 frozen pilots", "contrast": "score(sample) − score(argmax), mean of 3",
-         "delta": modes["primary"]["delta"], "ci95": modes["primary"]["ci95"], "ci_type": MATCH_CI,
+         "delta": modes["primary"]["delta"], "ci95": modes["primary"]["ci95"], "ci_type": MODES_CI,
          "threshold": GATES["diagnostic"], "recorded_passed": modes["hypothesis_point_estimate_met"],
          "report": f"{DUEL}/action-modes-v1.md"},
         {"id": "A-DIAG-DURATION-R1", "label": f"{long_steps // pilot_steps}× training", "change":
@@ -230,21 +245,27 @@ def highlights(results):
     initial = sum(model["initial"]["score"] for model in results["models"]) / len(results["models"])
     final = sum(model["final"]["score"] for model in results["models"]) / len(results["models"])
     median, negatives = confirmation["median_final"], [row for row in results["contrasts"] if not row["passed"]]
-    observer = by_id["A-DIAG-EGO-R1"]
+    observer, parts, gains = by_id["A-DIAG-EGO-R1"], results["observer_parts"], results["gain_parts"]
+    weak = gains["random"] + gains["initial"]  # Local: share of the equal-weight gain from the two weak controls.
     return "\n".join([
-        f"- ✔ **Learning from scratch works on the fixed duel.** Three independently trained models raised the primary "
+        f"- ✔ **Learning from scratch beats weak controls on the fixed duel.** Three independently trained models raised the primary "
         f"held-out test score from {f3(initial)} to {f3(final)} on average. Mean paired improvement: **{f3(confirmation['mean_improvement'])}**, "
-        f"95% interval {interval(confirmation['model_ci95'])} ({MODEL_CI}); registered target ≥ {GATES['confirmation']:.2f}.",
+        f"95% interval {interval(confirmation['model_ci95'])} ({MODEL_CI}); registered target ≥ {GATES['confirmation']:.2f}. "
+        f"{f3(weak)} of that gain comes from the two weak controls and {f3(gains['scripted'])} from the moving script.",
         f"- ✔ **They beat the weak controls.** Median final score {f3(median['random'])} against random actions and "
         f"{f3(median['initial'])} against the untrained starting policy (gates ≥ {GATES['random']:.2f}).",
         f"- ✘ **They fail the moving scripted opponent.** Median final score **{median['scripted']:.2f}**, below the registered "
         f"{GATES['scripted']:.2f}. Engineering acceptance fails, so every released model is **experimental**.",
-        f"- ✔ **One input change mattered (exploratory, one seed).** Rotating already-visible enemy offsets into the actor's own "
-        f"view frame raised the score against random and scripted opponents by {f3(observer['delta'])} "
-        f"(95% {MATCH_CI}: {interval(observer['ci95'])}) over the world-coordinate control.",
+        f"- ✔ **One input change passed its gate (exploratory, one validation seed).** Rotating already-visible enemy offsets "
+        f"into the actor's own view frame raised the score against random and scripted opponents by {f3(observer['delta'])} "
+        f"(95% {MATCH_CI}: {interval(observer['ci95'])}) over the world-coordinate control. {f3(parts['scripted']['delta'])} "
+        f"of it comes from the scripted opponent going from {parts['scripted']['world']:g} to {parts['scripted']['observer']:g} "
+        f"over its {parts['scripted']['matches']} deterministic rounds, which add no interval width; "
+        f"{f3(parts['random']['delta'])} comes from random-opponent play.",
         f"- ✘ **{len(negatives)} other registered interventions missed their +{GATES['diagnostic']:.2f} gate:** "
         + ", ".join(f"{row['label']} ({row['delta']:+.3f})" for row in negatives) + ".",
-        "- ✘ **The exploratory seed's scripted-opponent success did not reproduce** in the three fresh confirmation seeds.",
+        "- ✘ **The exploratory seed's scripted-opponent success did not reproduce** in the three fresh confirmation seeds, "
+        "which had no world-coordinate control arm.",
     ])
 
 
@@ -267,15 +288,22 @@ def eval_table(results):
     lines += ["", "The random and initial-policy columns are the **controls**; the moving script is the **baseline** that the "
               "registered gate requires the model to beat. Deterministic opponents give only 2 distinct trajectories per model "
               "(one per spawn end), so their W/D/L counts are 2 rounds, not 256.", "",
-              "**B. Ablations, diagnostics and the confirmation contrast** (every registered test, including failures).", "",
-              "| Test | What changed | Split | Independent training seeds | Contrast | Measured (95% interval) | Gate | Verdict |",
-              "|---|---|---|---|---|---:|---:|:---:|"]
+              "**B. Single-change interventions (ablation-style diagnostics) and the confirmation contrast** (every registered "
+              "test, including failures).", "",
+              "| Test | What changed | Split | Independent training seeds | Contrast | Measured (95% interval) | Interval type | Gate | Verdict |",
+              "|---|---|---|---|---|---:|---|---:|:---:|"]
     for row in results["contrasts"]:
         lines.append(f"| [{row['label']}]({row['report']}) | {row['change']} | {row['split']} | {row['models']} | {row['contrast']} | "
-                     f"{row['delta']:+.3f} {interval(row['ci95'])} | ≥ +{row['threshold']:.2f} | {'✔ pass' if row['passed'] else '✘ fail'} |")
+                     f"{row['delta']:+.3f} {interval(row['ci95'])} | {row['ci_type']} | ≥ +{row['threshold']:.2f} | "
+                     f"{'✔ pass' if row['passed'] else '✘ fail'} |")
+    power = ", ".join(f"{f3(row['power'])} at SD {row['assumed_sd']:g}" for row in results["power"])
     lines += ["", f"Validation rows use seed 5201 and validation worlds; the confirmation row uses fresh seeds and test worlds. "
-              f"Rows with \"{MATCH_CI}\" intervals measure match noise for fixed weights; only the confirmation row's "
-              f"\"{MODEL_CI}\" interval reflects retraining variability. Do not rank rows across splits."]
+              f"Bootstrap intervals measure match noise for fixed weights and hold 2-trajectory deterministic cells fixed; only "
+              f"the confirmation row's \"{MODEL_CI}\" interval reflects retraining variability. Do not rank rows across splits. "
+              f"Each diagnostic was registered before it ran, but after the earlier failures, so the sequence was adaptive.", "",
+              f"**Power (assumption-based, published before confirmation):** a two-sided paired t test with "
+              f"{results['power'][0]['models']} models and true effect {results['power'][0]['effect']:g} has power {power} "
+              "(assumed between-model SD). This is a sensitivity calculation, not estimated power."]
     return "\n".join(lines)
 
 
@@ -301,8 +329,9 @@ def better_worse(results):
         f"- **Sampling, longer training and less exploration did not help enough:** "
         f"{by_id['A-DIAG-ACTION-MODES-1']['delta']:+.3f}, {by_id['A-DIAG-DURATION-R1']['delta']:+.3f} and "
         f"{by_id['A-DIAG-ENTROPY-R1']['delta']:+.3f} respectively; the lower entropy bonus scored below its own control.",
-        f"- **The observer-frame input helped a lot in one seed** ({by_id['A-DIAG-EGO-R1']['delta']:+.3f}) and the frozen "
-        f"recipe reproduced gains against weak controls in three fresh seeds, but not against the script.",
+        f"- **The observer-frame input passed its gate in one validation seed** ({by_id['A-DIAG-EGO-R1']['delta']:+.3f}, most "
+        f"of it from two deterministic script rounds). The three fresh seeds trained with it again beat the weak controls, but "
+        f"not the script.",
         f"- **Sampling at test time (secondary):** mean improvement {f3(confirmation['stochastic_improvement'])}, wider interval "
         f"{interval(confirmation['stochastic_ci95'])}. {eliminated} of {rounds} final deterministic test rounds ended by elimination "
         f"(gate ≥ {GATES['elimination']:.0%}); this counts losses and simultaneous-kill draws too.",
@@ -342,7 +371,7 @@ def run_matrix(results):
     calibration, resume, observer = results["calibration"], results["resume"], results["observer"]
     by_id = {row["id"]: row for row in results["contrasts"]}
     rows = [("A-CAL", "[duel-calibration.json](configs/duel-calibration.json)", "5290–5292", f"{results['calibration_cells']} short cells",
-             "—", "world", "—", "throughput only",
+             results["calibration_reward"], "world", "—", "throughput only",
              f"selected {calibration['workers']} {calibration['device'].upper()} learner, {calibration['num_envs']} arenas, "
              f"{calibration['aggregate_rate']:.0f} steps/s")]
     for name in ("R0", "R1", "R2"):

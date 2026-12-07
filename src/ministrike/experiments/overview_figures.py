@@ -24,7 +24,7 @@ from matplotlib import pyplot as plt  # noqa: E402  Local: figure creation after
 from matplotlib.patches import FancyBboxPatch  # noqa: E402  Local: rounded architecture boxes.
 
 from ministrike.experiments.mode_reporting import draw_trace, save_figure  # noqa: E402  Local: shared trace panel/export.
-from ministrike.experiments.readme_results import GATES, MATCH_CI, MODEL_CI, OPPONENTS, architecture_facts  # noqa: E402
+from ministrike.experiments.readme_results import GATES, MATCH_CI, MODEL_CI, MODES_CI, OPPONENTS, architecture_facts  # noqa: E402
 
 PASS, FAIL, BLUE, ORANGE, GREY = "#009E73", "#D55E00", "#0072B2", "#E69F00", "#555555"  # Local: Okabe-Ito palette.
 LABELS = {"random": "Random actions", "initial": "Untrained policy", "scripted": "Moving script"}
@@ -153,10 +153,11 @@ def method_vs_baselines(results, destination):
     figure, axes = plt.subplots(1, 2, figsize=(16, 6.4), gridspec_kw={"width_ratios": [1.1, 1]})
     draw_scores(axes[0], results)
     draw_contrasts(axes[1], results)
-    figure.text(.01, .015, f"Validation rows: one training seed (5201), intervals = {MATCH_CI}. Confirmation row: fresh "
-                f"seeds on test worlds, interval = {MODEL_CI}. Deterministic opponents contribute 2 trajectories per model.",
-                fontsize=9)
-    figure.subplots_adjust(left=.05, right=.98, top=.9, bottom=.13, wspace=.42)
+    figure.text(.01, .012, f"Validation rows: one training seed (5201), bootstrap intervals for fixed weights ({MATCH_CI}; "
+                f"sampling row: {MODES_CI}).\n"
+                f"Confirmation row: fresh seeds on test worlds, interval = {MODEL_CI}. Deterministic opponents contribute "
+                "2 trajectories per model.", fontsize=9)
+    figure.subplots_adjust(left=.05, right=.98, top=.9, bottom=.15, wspace=.42)
     save_figure(figure, destination / "method-vs-baselines")
 
 
@@ -188,15 +189,16 @@ def key_points(results):
     """Local: short ✔/✘ statements shared by the X summary and poster."""
     confirmation, by_id = results["confirmation"], {row["id"]: row for row in results["contrasts"]}
     low, high = confirmation["model_ci95"]
-    failed = [row for row in results["contrasts"] if not row["passed"]]
+    failed, gains = [row for row in results["contrasts"] if not row["passed"]], results["gain_parts"]
     return [
         ("✔", PASS, f"3 fresh models improved test score by {confirmation['mean_improvement']:.3f} (95% CI {low:.3f}–{high:.3f}; "
-                    f"target ≥ {GATES['confirmation']:.2f})"),
+                    f"target ≥ {GATES['confirmation']:.2f}); {gains['random'] + gains['initial']:.3f} of it vs weak controls"),
         ("✔", PASS, f"Median {confirmation['median_final']['random']:.3f} vs random actions, "
                     f"{confirmation['median_final']['initial']:.3f} vs untrained policy (gate ≥ {GATES['random']:.2f})"),
         ("✘", FAIL, f"Median {confirmation['median_final']['scripted']:.2f} vs moving script, gate ≥ {GATES['scripted']:.2f}: "
                     "acceptance fails, models stay experimental"),
-        ("✔", PASS, f"Observer-frame input: +{by_id['A-DIAG-EGO-R1']['delta']:.3f} over world coordinates (1 exploratory seed)"),
+        ("✔", PASS, f"Observer-frame input: +{by_id['A-DIAG-EGO-R1']['delta']:.3f} over world coordinates (1 validation seed; "
+                    f"{results['observer_parts']['scripted']['delta']:.3f} of it from 2 script rounds, not repeated in fresh seeds)"),
         ("✘", FAIL, f"{len(failed)} other interventions (reward shaping, sampling, 4× training, entropy) missed +{GATES['diagnostic']:.2f}"),
     ]
 
@@ -219,7 +221,7 @@ def x_summary(results, destination):
     figure.suptitle("MiniStrike: self-play PPO learns a 1v1 shooter duel from scratch, but fails the moving-script gate",
                     fontsize=18, fontweight="bold")
     draw_architecture(figure.add_subplot(grid[0, :]), results, size=10)
-    write_points(figure.add_subplot(grid[1, 0]), key_points(results), size=12, wrap=34)
+    write_points(figure.add_subplot(grid[1, 0]), key_points(results), size=11, wrap=40)
     draw_scores(figure.add_subplot(grid[1, 1]), results, size=10)
     draw_contrasts(figure.add_subplot(grid[1, 2]), results, size=10, detail=False)
     figure.text(.01, .012, "Original 3D FPS · fixed-spawn duel · scratch self-play, no demonstrations · preregistered gates · "
@@ -236,12 +238,14 @@ POSTER_TEXT = {
     "Setup": "One authoritative NumPy simulation drives training, evaluation, replay and rendering. Stage A is a 1v1 "
              "elimination duel in a flat 14 m arena with fixed spawns. The actor sees only visibility-limited local "
              "observations; scripted bots appear only as frozen evaluation opponents.",
-    "Protocol": "Reward pilots, diagnostics and confirmation seeds were registered before execution. Validation selected the "
+    "Protocol": "Every test's gate was registered before it ran; diagnostics were added as dated amendments after earlier "
+                "failures, so the sequence was adaptive. Validation selected the "
                 "deployment checkpoint before any test access. Match-level intervals (fixed weights) are kept separate from "
                 "model-level intervals (retraining).",
     "Limitations": "Fixed spawns in a tiny symmetric arena; three confirmation models; deterministic opponents give two "
-                   "trajectories per model; weak random/untrained controls. No evidence about new maps, random spawns, "
-                   "teams or human opponents.",
+                   "trajectories per model; most of the gain is against weak random/untrained controls; the observer-frame "
+                   "gain is one validation seed, mostly two script rounds. No evidence about new maps, random spawns, teams "
+                   "or human opponents.",
     "Next": "Diagnose the moving-script failure under a new registered protocol, then randomized spawns, tactical maps, "
             "free-for-all with 2–8 players, 3v3 and bomb objectives, each with its own budget.",
 }

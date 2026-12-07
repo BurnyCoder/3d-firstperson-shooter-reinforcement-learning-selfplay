@@ -19,35 +19,35 @@ The screenshot shows confirmation seed 5101, selected by validation before testi
 
 **What it is.** One NumPy simulation owns gameplay, collisions, visibility and outcomes; Ursina renders it. The same simulation drives training, evaluation, replay, spectating and human play, so the bot you watch is the bot that was measured.
 
-**Motivation.** Published shooter agents were trained with large-scale self-play. Sample Factory reports 2.5 billion frames per policy for an eight-policy Doom self-play population ([SF-PBT](docs/sources.md)), and the Quake III capture-the-flag agents trained recurrent populations ([FTW19](https://arxiv.org/abs/1807.01281)). That scale does not fit one laptop GPU, and it does not show which ingredients matter at small scale. MiniStrike keeps the core problem of partial observation, aiming, simultaneous fire and finite ammunition in the smallest original game we could build. It then asks a falsifiable question under preregistered gates: can PPO self-play from random weights learn a fixed 1v1 duel within a separately recorded 12-hour allowance, and which changes matter?
+**Motivation.** Published shooter agents were trained with large-scale self-play. Sample Factory reports 2.5 billion frames per policy for an eight-policy Doom self-play population ([SF-PBT](docs/sources.md)), and the Quake III capture-the-flag agents trained recurrent populations ([FTW19](https://arxiv.org/abs/1807.01281)). That scale does not fit one laptop GPU, and it does not show which ingredients matter at small scale. MiniStrike keeps the core problem of partial observation, aiming, simultaneous fire and finite ammunition in the smallest original game we could build. It then asks a falsifiable question, with each test's pass mark registered before the test ran: can PPO self-play from random weights learn a fixed 1v1 duel within a separately recorded 12-hour allowance, and which changes matter?
 
 **Method.** **The current models use self-play RL from scratch.** The Stage A 1v1 models (seeds **5101, 5102 and 5103**) start from random weights. They train entirely through **PPO self-play against frozen snapshots of their own policies**, including the initial random policy. They use **no human demonstrations, imitation learning, pretrained gameplay weights or scripted training opponents**. Movement, aiming, firing and reloading are learned, without scripted aiming or navigation assistance. [Training evidence](reports/duel-fixed-v1/confirmation/README.md#learning-compute-and-limitations).
 
 **What is new.** We do not claim the first self-play shooter agent. The contributions are narrower:
 - An original engine with one authoritative simulation shared by training, evaluation, replay, rendering and live human takeover, with replay-parity checks.
-- A staged, preregistered protocol. Every gate, failure, amendment, raw record, hash and model is published.
-- Controlled evidence on what changed learning in this task. Rotating visible enemy offsets into the observer's frame did; reward shaping, action sampling, longer training and a lower entropy bonus did not reach their gates.
+- A staged protocol in which every test's gate was registered before it ran. After failures, new diagnostics were added as dated amendments, so the sequence was adaptive. Every gate, failure, amendment, raw record and hash is published, as are the pilot, diagnostic, confirmation and deferred models; calibration-cell and resume-check weights are not.
+- Matched single-seed evidence on what changed learning in this task. Rotating visible enemy offsets into the observer's frame passed its gate; reward shaping, action sampling, longer training and a lower entropy bonus did not. Most of the observer-frame gain came from two deterministic script rounds that did not repeat when fresh models were trained.
 
 Relative, normalized inputs are standard practice ([Unity guidance](https://unity-technologies.github.io/ml-agents/Learning-Environment-Design-Agents/#vector-observation-summary-best-practices)). The new part is the controlled measurement, not the idea.
 
 **Highlights.** Generated from committed result files by `scripts/build_readme_assets.py`:
 
 <!-- BEGIN GENERATED:highlights -->
-- ✔ **Learning from scratch works on the fixed duel.** Three independently trained models raised the primary held-out test score from 0.333 to 0.749 on average. Mean paired improvement: **0.415**, 95% interval [0.412, 0.419] (Student-t over 3 independent models); registered target ≥ 0.20.
+- ✔ **Learning from scratch beats weak controls on the fixed duel.** Three independently trained models raised the primary held-out test score from 0.333 to 0.749 on average. Mean paired improvement: **0.415**, 95% interval [0.412, 0.419] (Student-t over 3 independent models); registered target ≥ 0.20. 0.304 of that gain comes from the two weak controls and 0.111 from the moving script.
 - ✔ **They beat the weak controls.** Median final score 0.996 against random actions and 1.000 against the untrained starting policy (gates ≥ 0.70).
 - ✘ **They fail the moving scripted opponent.** Median final score **0.25**, below the registered 0.55. Engineering acceptance fails, so every released model is **experimental**.
-- ✔ **One input change mattered (exploratory, one seed).** Rotating already-visible enemy offsets into the actor's own view frame raised the score against random and scripted opponents by 0.619 (95% paired-match bootstrap, one checkpoint pair: [0.610, 0.628]) over the world-coordinate control.
+- ✔ **One input change passed its gate (exploratory, one validation seed).** Rotating already-visible enemy offsets into the actor's own view frame raised the score against random and scripted opponents by 0.619 (95% paired-match bootstrap, one checkpoint pair: [0.610, 0.628]) over the world-coordinate control. 0.500 of it comes from the scripted opponent going from 0 to 1 over its 2 deterministic rounds, which add no interval width; 0.119 comes from random-opponent play.
 - ✘ **6 other registered interventions missed their +0.10 gate:** R0 reward pilot (+0.012), R1 reward pilot (+0.063), R2 reward pilot (+0.053), Sampling vs argmax (+0.017), 4× training (+0.024), Lower entropy bonus (-0.046).
-- ✘ **The exploratory seed's scripted-opponent success did not reproduce** in the three fresh confirmation seeds.
+- ✘ **The exploratory seed's scripted-opponent success did not reproduce** in the three fresh confirmation seeds, which had no world-coordinate control arm.
 <!-- END GENERATED:highlights -->
 
 ### In plain language
 
-A bot starts knowing nothing and presses random buttons. It plays many short rounds against frozen copies of its earlier selves. It gets points for winning and for dealing more damage than it takes, and a learning rule (PPO) makes rewarded button presses more likely. After training, all three bots almost always beat a random player and their own untrained selves. A simple hand-written bot that strafes side to side, turns toward a visible enemy and fires still wins or draws most test rounds against them, so the models stay **experimental**. Of the tweaks we tried, only one clearly helped: telling the bot where the enemy is *relative to where it is looking*, instead of in map coordinates.
+A bot starts knowing nothing and presses random buttons. It plays many short rounds against frozen copies of its earlier selves. It gets points for winning and for dealing more damage than it takes, and a learning rule (PPO) makes rewarded button presses more likely. After training, all three bots almost always beat a random player and their own untrained selves. A simple hand-written bot that strafes side to side, turns toward a visible enemy and fires still wins or draws most test rounds against them, so the models stay **experimental**. Of the tweaks we tried, only one passed its test: telling the bot where the enemy is *relative to where it is looking*, instead of in map coordinates. That was measured on a single bot, and its biggest part, beating the scripted bot, did not happen again when three new bots were trained.
 
 ### For experts
 
-Stage A is a two-player zero-sum, partially observed stochastic game: 20 Hz ticks, a 400-tick horizon, a fixed symmetric spawn pair and no respawns. The policy is a factorized categorical MLP over four stacked frames of visibility-masked local features. It is trained with TorchRL's clipped PPO surrogate and GAE ([Schulman et al. 2017](https://arxiv.org/abs/1707.06347v2); [Schulman et al. 2015](https://arxiv.org/abs/1506.02438)) and a separate value network, in the MAPPO shared-actor/centralized-critic layout ([Yu et al. 2021](https://arxiv.org/abs/2103.01955)) that later team stages reuse. Opponents are frozen snapshots: half the time the latest one, otherwise a uniform draw from the initial policy and recent history ([rule](docs/duel-protocol.md#frozen-game-and-model)).
+Stage A is a two-player zero-sum, partially observed stochastic game: 20 Hz ticks, a 400-tick horizon, a fixed symmetric spawn pair and no respawns. The policy is a factorized categorical MLP over four stacked frames of visibility-masked local features. It is trained with TorchRL's clipped PPO surrogate and GAE ([Schulman et al. 2017](https://arxiv.org/abs/1707.06347v2); [Schulman et al. 2015](https://arxiv.org/abs/1506.02438)) and a separate value network, in the MAPPO shared-actor/centralized-critic layout ([Yu et al. 2021](https://arxiv.org/abs/2103.01955)) that later team stages would reuse. Opponents are frozen snapshots: half the time the latest one, otherwise a uniform draw from the initial policy and recent history ([rule](docs/duel-protocol.md#frozen-game-and-model)).
 
 The primary estimand is the mean, over three independently trained seeds, of final minus initial benchmark round score. Win/draw/loss scores 1/0.5/0, weighted equally over three frozen opponents and two spawn ends. Evaluation uses argmax actions on held-out test worlds. Model-level uncertainty is a Student-t interval with 2 degrees of freedom. Single-checkpoint contrasts use paired-match bootstrap intervals, which measure match noise only ([Agarwal et al. 2021](https://arxiv.org/abs/2108.13264); [Colas et al. 2018](https://arxiv.org/abs/1806.08295)).
 
@@ -77,7 +77,7 @@ The primary estimand is the mean, over three independently trained seeds, of fin
 
 ## Evaluation table
 
-The method, baselines, controls and ablations side by side. The tables are generated from [analysis.json](reports/duel-fixed-v1/confirmation/data/analysis.json), the per-seed test records and each diagnostic's analysis file.
+The method, baselines, controls and single-change interventions side by side. The tables are generated from [analysis.json](reports/duel-fixed-v1/confirmation/data/analysis.json), the per-seed test records and each diagnostic's analysis file.
 
 <!-- BEGIN GENERATED:eval-table -->
 **A. Method vs baselines and controls** (held-out test split, argmax actions, 128 paired world seeds × 2 spawn ends; score = win 1 / draw 0.5 / loss 0; W/D/L = recorded wins/draws/losses).
@@ -95,20 +95,22 @@ The method, baselines, controls and ablations side by side. The tables are gener
 
 The random and initial-policy columns are the **controls**; the moving script is the **baseline** that the registered gate requires the model to beat. Deterministic opponents give only 2 distinct trajectories per model (one per spawn end), so their W/D/L counts are 2 rounds, not 256.
 
-**B. Ablations, diagnostics and the confirmation contrast** (every registered test, including failures).
+**B. Single-change interventions (ablation-style diagnostics) and the confirmation contrast** (every registered test, including failures).
 
-| Test | What changed | Split | Independent training seeds | Contrast | Measured (95% interval) | Gate | Verdict |
-|---|---|---|---|---|---:|---:|:---:|
-| [R0 reward pilot](reports/duel-fixed-v1/pilot-R0.md) | outcome + 0.25 × net damage | validation | 1 (seed 5201) | final − initial primary score | +0.012 [0.007, 0.018] | ≥ +0.10 | ✘ fail |
-| [R1 reward pilot](reports/duel-fixed-v1/pilot-R1.md) | outcome + 0.50 × net damage | validation | 1 (seed 5201) | final − initial primary score | +0.063 [0.055, 0.070] | ≥ +0.10 | ✘ fail |
-| [R2 reward pilot](reports/duel-fixed-v1/pilot-R2.md) | R1 + discounted aim potential | validation | 1 (seed 5201) | final − initial primary score | +0.053 [0.044, 0.061] | ≥ +0.10 | ✘ fail |
-| [Sampling vs argmax](reports/duel-fixed-v1/action-modes-v1.md) | learner samples actions instead of argmax; no training | validation | 1 seed × 3 frozen pilots | score(sample) − score(argmax), mean of 3 | +0.017 [0.002, 0.032] | ≥ +0.10 | ✘ fail |
-| [4× training](reports/duel-fixed-v1/duration-entropy-v1/duration-R1.md) | 4,980,736 instead of 1,245,184 arena steps (R1) | validation | 1 (seed 5201) | final − early checkpoint | +0.024 [0.014, 0.034] | ≥ +0.10 | ✘ fail |
-| [Lower entropy bonus](reports/duel-fixed-v1/duration-entropy-v1/entropy-R1.md) | entropy coefficient 0.001 instead of 0.01 | validation | 1 (seed 5201) | low-entropy − control | -0.046 [-0.056, -0.037] | ≥ +0.10 | ✘ fail |
-| [Observer-frame input](reports/duel-fixed-v1/egocentric-v1/README.md) | actor sees visible offsets rotated into its own view frame | validation | 1 (seed 5201) | observer − world input, vs random + scripted | +0.619 [0.610, 0.628] | ≥ +0.10 | ✔ pass |
-| [Confirmation (3 fresh seeds)](reports/duel-fixed-v1/confirmation/README.md) | frozen observer-frame recipe, fresh weights | test | 3 (seeds 5101–5103) | mean final − initial primary score | +0.415 [0.412, 0.419] | ≥ +0.20 | ✔ pass |
+| Test | What changed | Split | Independent training seeds | Contrast | Measured (95% interval) | Interval type | Gate | Verdict |
+|---|---|---|---|---|---:|---|---:|:---:|
+| [R0 reward pilot](reports/duel-fixed-v1/pilot-R0.md) | outcome + 0.25 × net damage | validation | 1 (seed 5201) | final − initial primary score | +0.012 [0.007, 0.018] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✘ fail |
+| [R1 reward pilot](reports/duel-fixed-v1/pilot-R1.md) | outcome + 0.50 × net damage | validation | 1 (seed 5201) | final − initial primary score | +0.063 [0.055, 0.070] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✘ fail |
+| [R2 reward pilot](reports/duel-fixed-v1/pilot-R2.md) | R1 + discounted aim potential | validation | 1 (seed 5201) | final − initial primary score | +0.053 [0.044, 0.061] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✘ fail |
+| [Sampling vs argmax](reports/duel-fixed-v1/action-modes-v1.md) | learner samples actions instead of argmax; no training | validation | 1 seed × 3 frozen pilots | score(sample) − score(argmax), mean of 3 | +0.017 [0.002, 0.032] | paired-match bootstrap, three frozen checkpoints of one seed | ≥ +0.10 | ✘ fail |
+| [4× training](reports/duel-fixed-v1/duration-entropy-v1/duration-R1.md) | 4,980,736 instead of 1,245,184 arena steps (R1) | validation | 1 (seed 5201) | final − early checkpoint | +0.024 [0.014, 0.034] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✘ fail |
+| [Lower entropy bonus](reports/duel-fixed-v1/duration-entropy-v1/entropy-R1.md) | entropy coefficient 0.001 instead of 0.01 | validation | 1 (seed 5201) | low-entropy − control | -0.046 [-0.056, -0.037] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✘ fail |
+| [Observer-frame input](reports/duel-fixed-v1/egocentric-v1/README.md) | actor sees visible offsets rotated into its own view frame | validation | 1 (seed 5201) | observer − world input, vs random + scripted | +0.619 [0.610, 0.628] | paired-match bootstrap, one checkpoint pair | ≥ +0.10 | ✔ pass |
+| [Confirmation (3 fresh seeds)](reports/duel-fixed-v1/confirmation/README.md) | frozen observer-frame recipe, fresh weights | test | 3 (seeds 5101–5103) | mean final − initial primary score | +0.415 [0.412, 0.419] | Student-t over 3 independent models | ≥ +0.20 | ✔ pass |
 
-Validation rows use seed 5201 and validation worlds; the confirmation row uses fresh seeds and test worlds. Rows with "paired-match bootstrap, one checkpoint pair" intervals measure match noise for fixed weights; only the confirmation row's "Student-t over 3 independent models" interval reflects retraining variability. Do not rank rows across splits.
+Validation rows use seed 5201 and validation worlds; the confirmation row uses fresh seeds and test worlds. Bootstrap intervals measure match noise for fixed weights and hold 2-trajectory deterministic cells fixed; only the confirmation row's "Student-t over 3 independent models" interval reflects retraining variability. Do not rank rows across splits. Each diagnostic was registered before it ran, but after the earlier failures, so the sequence was adaptive.
+
+**Power (assumption-based, published before confirmation):** a two-sided paired t test with 3 models and true effect 0.2 has power 0.908 at SD 0.05, 0.471 at SD 0.1, 0.179 at SD 0.2 (assumed between-model SD). This is a sensitivity calculation, not estimated power.
 <!-- END GENERATED:eval-table -->
 
 ## Where it got better or worse
@@ -118,7 +120,7 @@ Validation rows use seed 5201 and validation worlds; the confirmation row uses f
 - **Worse than required against the moving script:** across the three models' 6 scripted test rounds they lost 3; the median score 0.25 is below the 0.55 gate.
 - **Reward shaping did not help enough:** the three reward pilots improved by only +0.012, +0.063, +0.053 (gate +0.10).
 - **Sampling, longer training and less exploration did not help enough:** +0.017, +0.024 and -0.046 respectively; the lower entropy bonus scored below its own control.
-- **The observer-frame input helped a lot in one seed** (+0.619) and the frozen recipe reproduced gains against weak controls in three fresh seeds, but not against the script.
+- **The observer-frame input passed its gate in one validation seed** (+0.619, most of it from two deterministic script rounds). The three fresh seeds trained with it again beat the weak controls, but not the script.
 - **Sampling at test time (secondary):** mean improvement 0.408, wider interval [0.307, 0.509]. 773 of 780 final deterministic test rounds ended by elimination (gate ≥ 90%); this counts losses and simultaneous-kill draws too.
 <!-- END GENERATED:better-worse -->
 
@@ -149,7 +151,7 @@ This is a game, not a labelled dataset. The **ground truth** for any decision is
 Layout source: `OBS_LAYOUT` in [constants.py](src/ministrike/sim/constants.py) and [docs/architecture.md](docs/architecture.md#observation-schema); the duel drops the interact head.
 <!-- END GENERATED:io-shapes -->
 
-The confirmation actor applies `egocentric-v1` before its first layer: it rotates the relative-XYZ fields of *visible* players into its own yaw frame. Hidden players stay zero, nothing new is revealed, and the critic keeps the unrotated inputs ([protocol](docs/amendments/2026-10-23-egocentric-diagnostic.md)).
+The confirmation actor applies `egocentric-v1` before its first layer: it rotates the relative-XYZ fields of *visible* players into its own right/up/forward view frame, using its own yaw and pitch. Hidden players stay zero, nothing new is revealed, and the critic keeps the unrotated inputs ([protocol](docs/amendments/2026-10-23-egocentric-diagnostic.md)).
 
 ### One recorded decision sequence
 
@@ -206,25 +208,24 @@ One training update:
 
 ```mermaid
 flowchart TB
-  Reset[Round reset: pick opponent snapshot] --> Collect[Collect a rollout in parallel arenas]
-  Collect --> GAE[GAE over full trajectories; death masks separate from round end]
+  Collect[Collect one rollout segment in every parallel arena; a finished round resets with a newly drawn opponent snapshot] --> GAE[GAE over each time-ordered segment, bootstrapped from the critic at its end; death masks separate from round end]
   GAE --> Update[PPO epochs over minibatches: clipped policy loss + value loss + entropy bonus]
-  Update --> Snap{Snapshot interval reached?}
-  Snap -- yes --> Pool[Freeze a copy into the opponent pool]
-  Snap -- no --> Save[Log metrics, save resumable checkpoint]
-  Pool --> Save
-  Save --> Reset
+  Update --> Log[Log metrics for this update]
+  Log --> Snap{Snapshot interval reached?}
+  Snap -- yes --> Pool[Freeze a copy into the opponent pool and save a resumable checkpoint]
+  Snap -- no --> Collect
+  Pool --> Collect
 ```
 
 ## Methodology
 
-**Model.** Training uses TorchRL's PPO loss and generalized advantage estimation (GAE), with the **MAPPO shared-actor and centralized-critic setup** for team stages. The actor is a small tanh MLP over four frames of local, visibility-limited observations, with factorized categorical action heads. A separate, wider tanh critic learns from the active learner team's combined observations; in 1v1 it receives the single learner's observations. Exact sizes are in the generated facts below. Recurrent memory and masked entity pooling/attention are registered later comparisons for occlusion and variable player counts. Algorithm references and the limits of these design choices are in the [shared bibliography](docs/sources.md), the [active protocol](docs/duel-protocol.md) and the [sourced shooter-RL design review](docs/shooter-rl-design-review.md). That review compares networks, algorithms, inputs and outputs from Doom, Quake and Unity DodgeBall.
+**Model.** Training uses TorchRL's PPO loss and generalized advantage estimation (GAE), with the **MAPPO shared-actor and centralized-critic setup** for team stages. The actor is a small tanh MLP over four frames of local, visibility-limited observations, with factorized categorical action heads. A separate, wider tanh critic learns from the active learner team's combined observations; in 1v1 it receives the single learner's observations. Exact sizes are in the generated facts below. Recurrent memory and masked entity pooling/attention are deferred, separately registered comparisons in the roadmap for occlusion and variable player counts. Algorithm references and the limits of these design choices are in the [shared bibliography](docs/sources.md), the [active protocol](docs/duel-protocol.md) and the [sourced shooter-RL design review](docs/shooter-rl-design-review.md). That review compares networks, algorithms, inputs and outputs from Doom, Quake and Unity DodgeBall.
 
 **Experience (there is no dataset).** All training data is self-play experience generated by the simulation. Training, validation and test world seeds are disjoint ([evaluation rules](docs/duel-protocol.md#frozen-evaluation)). Scripted bots are used for validation/test benchmarks (including model selection) and optional gameplay demos. They do not generate training experience or imitation targets.
 
 **Reward.** The models use manually designed outcome and net-damage rewards rather than win/loss alone. The terminal outcome is win/loss/draw. R0 and R1 add a scaled net-damage term, and R2 adds a discounted aim potential ([Ng et al. 1999](https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf)); [exact definitions](docs/duel-protocol.md#reward-candidates-and-pilot-selection). Evaluation always uses actual round outcomes, never shaped return. The older 5v5 `fixed_seed111/222/333` models **did train against scripted opponents** and are outside this self-play-only claim ([legacy training evidence](reports/deferred-5v5/fixed_seed111.md)).
 
-**Training.** Stage A completed its registered training and evaluation within its separately recorded 12-hour allowance. The confirmation used the frozen recipe of the passing observer-frame diagnostic:
+**Training.** Stage A completed its registered training and evaluation within its separately recorded 12-hour allowance. The confirmation used the frozen recipe of the passing observer-frame diagnostic, with fresh seeds and a training budget re-derived from the remaining clock (compare the run matrix):
 
 <!-- BEGIN GENERATED:training-facts -->
 - **Networks:** actor 192 inputs → 128 tanh → 128 tanh → 5 categorical heads (9 + 5 + 5 + 2 + 2 = 23 logits); critic 192 raw inputs → 256 tanh → 256 tanh → 1 value (training only; in 1v1 it has the same information as the actor, in world coordinates). Observation transform: `egocentric-v1`.
@@ -245,7 +246,7 @@ All 24 initial/final validation/test endpoints completed. [Calibration](docs/ame
 2. **Act.** Each arena resets with a frozen opponent. Every 0.05 s tick, both players' actors (or a human, or a scripted evaluation bot) choose simultaneous actions from their own visibility-limited observations.
 3. **Simulate.** The shared NumPy simulation moves players, resolves shots simultaneously, applies damage and ends rounds by elimination or timeout.
 4. **Learn.** After each rollout, TorchRL computes advantages and PPO updates. Every few updates the learner is frozen into the opponent pool, and resumable state is saved.
-5. **Calibrate and confirm.** Calibration selected measured full-pipeline throughput with memory headroom. Matched reward pilots preceded three fresh confirmation seeds.
+5. **Calibrate, diagnose, confirm.** Calibration selected measured full-pipeline throughput with memory headroom. The reward pilots came next, then the action-mode, duration, entropy and observer-frame diagnostics (after an exact resume check). Three fresh confirmation seeds then trained with the passing observer-frame recipe.
 6. **Evaluate.** Validation selects the deployment checkpoint before the final test. Evaluation replays frozen checkpoints against the three opponents and records every round.
 7. **Report.** Report scripts turn the committed records into tables, figures, the PDF and model cards. `scripts/build_readme_assets.py` turns them into this README's numbers and the site data.
 
@@ -256,7 +257,7 @@ All 24 initial/final validation/test endpoints completed. [Calibration](docs/ame
 <!-- BEGIN GENERATED:run-matrix-completed -->
 | Run | Config | Seed | Arena steps | Reward | Actor input | Entropy coef. | Evaluation | Outcome |
 |---|---|---|---:|---|---|---:|---|---|
-| A-CAL | [duel-calibration.json](configs/duel-calibration.json) | 5290–5292 | 9 short cells | — | world | — | throughput only | selected 1 CUDA learner, 64 arenas, 1301 steps/s |
+| A-CAL | [duel-calibration.json](configs/duel-calibration.json) | 5290–5292 | 9 short cells | R0 | world | — | throughput only | selected 1 CUDA learner, 64 arenas, 1301 steps/s |
 | A-PILOT-R0 | [duel-pilot-R0.json](configs/duel-pilot-R0.json) | 5201 | 1,245,184 | R0 | world | 0.01 | validation | +0.012, fails |
 | A-PILOT-R1 | [duel-pilot-R1.json](configs/duel-pilot-R1.json) | 5201 | 1,245,184 | R1 | world | 0.01 | validation | +0.063, fails |
 | A-PILOT-R2 | [duel-pilot-R2.json](configs/duel-pilot-R2.json) | 5201 | 1,245,184 | R2 | world | 0.01 | validation | +0.053, fails |
@@ -336,14 +337,14 @@ uv run pytest -q
 
 The training entry point is `csrl train --experiment duel-fixed-v1 --suite --run-config CONFIG`; add `--resume MANIFEST` to resume. The completed Stage A registrations cannot be rerun as new experiments. Before any new experiment, read the roadmap, the active protocol and the [evidence index](docs/evidence-index.md). A new replication needs its own published registration, output identity, resolved config and authorized budget; follow the [training/replication procedure](docs/duel-protocol.md#replication-after-completion). Existing manifests keep their original deadlines on resume.
 
-## Reproduce every README number and figure
+## Regenerate the README results and overview figures
 
 ```powershell
 uv run python scripts/build_readme_assets.py
 uv run python scripts/build_readme_assets.py --check
 ```
 
-The first command reads only committed result files, with no training and no new matches. It rewrites the generated README blocks, `docs/figures/`, `docs/media/duel-gameplay.gif` (if FFmpeg is installed) and `site/data/results.json`. `--check` exits non-zero if the README is out of date, and the test suite runs the same check.
+The first command reads only committed result files, with no training and no new matches. It rewrites the generated README blocks, which hold every measured result, plus `docs/figures/`, `docs/media/duel-gameplay.gif` (if FFmpeg is installed) and `site/data/results.json`. `--check` exits non-zero if those blocks are out of date, and the test suite runs the same check. Figures embedded from `reports/` come from their own report scripts (see the [gallery guide](docs/experiment-plots.md)). Hand-written protocol facts, such as seeds, deadlines and hardware, link to their source documents.
 
 ## Logs and outputs
 
@@ -373,7 +374,7 @@ All model outcomes and cards are grouped in the [MiniStrike Hugging Face collect
 - Human first-person play, arena spectating, first-person bot spectating, and live bot takeover/hand-back.
 - Visibility-limited four-frame observations, simultaneous shots, fixed timestep, partial arena resets, seeded state, replay, and checkpoint resume.
 - TorchRL PPO with frozen historical opponents, masked dead-player actor losses and a separate team critic. Scripted controls are evaluation-only in the staged protocol; old fixed-opponent training remains historical evidence.
-- One command regenerates every README number, overview figure, the GIF and the interactive site data from committed results. CI checks that the README is current.
+- One command regenerates the README's generated result blocks (every measured number), the overview figures, the GIF and the interactive site data from committed results. CI checks that the blocks are current.
 - Python 3.12, NumPy, Ursina/Panda3D, PyTorch, TorchRL/TensorDict, SciPy, Matplotlib, ReportLab, pytest, uv, and Plotly.js (results site only). `uv.lock` records exact versions.
 
 On Windows, the project installs PyTorch from the official CUDA 13.0 wheel index; CPU execution remains available. The GPU path was tested with an NVIDIA GeForce RTX 5070 Laptop GPU, as recorded in the [hardware-probe summary](reports/performance/summary.md). The committed evidence does not record the GPU driver version. Stage A takes execution placement from its published run configuration and bounded calibration. [uv PyTorch integration](https://docs.astral.sh/uv/guides/integration/pytorch/)
@@ -382,7 +383,7 @@ The deferred suite used six independent CUDA learners with 16 arenas each and on
 
 ## Limitations and scope
 
-- **Results:** the models fail the registered moving-script gate and are experimental. Fixed-spawn learning does not establish new-map, random-spawn or human-opponent skill. Three independent models give a wide, assumption-sensitive interval ([Colas et al. 2018](https://arxiv.org/abs/1806.08295)). The observer-frame finding comes from one diagnostic seed, followed by a confirmation that changed nothing else. The README overview figures are post-hoc descriptive re-plots of frozen records, not new tests.
+- **Results:** the models fail the registered moving-script gate and are experimental. Fixed-spawn learning does not establish new-map, random-spawn or human-opponent skill. Most of the headline gain comes from the two weak controls. The primary interval over three models is narrow because their totals nearly coincide, partly through offsetting two-trajectory cells (compare seed 5102's row with the others in the evaluation table). It is an assumption-sensitive t interval, not a precise estimate of retraining variability ([Colas et al. 2018](https://arxiv.org/abs/1806.08295)). The observer-frame finding comes from one validation seed, and most of it is two deterministic script rounds. The confirmation that followed used fresh seeds and a slightly longer, clock-derived budget, and did not re-run the world-coordinate control. The README overview figures are post-hoc descriptive re-plots of frozen records, not new tests.
 - **Game:** the core release intentionally uses flat-ground movement and box geometry. There is no buying, grenade system, crouching, jumping, online networking, or guarantee of skill against human players. Friendly fire is off; teammates block shots, but players do not collide with each other. Detailed rules, the observation/action layout, reward definitions and source references are in the [technical documentation](docs/architecture.md).
 
 ## To-do
@@ -406,13 +407,13 @@ Full definitions: [what the quantities mean](reports/summary.md#what-the-quantit
 | GAE | a way to judge how much better an action was than expected | exponentially weighted TD-residual advantage estimator with parameters γ and λ ([source](https://arxiv.org/abs/1506.02438)) |
 | Actor / critic | the part that plays / the part that predicts how well it will go | policy network / state-value network used only during training |
 | MAPPO | one shared player brain plus a coach who sees the whole team | shared-parameter actor with a centralized critic ([source](https://arxiv.org/abs/2103.01955)) |
-| Observer frame (egocentric) | "the enemy is ahead and to my left" instead of map coordinates | visible relative positions rotated by the actor's own yaw before the first layer |
+| Observer frame (egocentric) | "the enemy is ahead and to my left" instead of map coordinates | visible relative positions rotated into the actor's right/up/forward view frame (own yaw and pitch) before the first layer |
 | Round score | 1 for a win, ½ for a draw, 0 for a loss | per-round outcome score averaged equally over opponents and spawn ends |
 | Validation / test | practice exam used to pick a model / final exam opened once | disjoint world-seed roots; checkpoint selection is frozen before test access |
 | Paired-match bootstrap CI | how much the score would wobble if the same bot replayed different games | percentile bootstrap over paired world seeds, conditional on fixed weights |
-| Student-t CI over models | how much the result would change if the bots were retrained from scratch | t interval over independent training seeds (n − 1 degrees of freedom) ([source](https://arxiv.org/abs/2108.13264)) |
+| Student-t CI over models | how much the result would change if the bots were retrained from scratch | t interval over independent training seeds (n − 1 degrees of freedom), normality assumed; few seeds make it assumption-sensitive ([source](https://arxiv.org/abs/1806.08295)) |
 | Gate | a pass mark fixed before seeing results | preregistered threshold in the protocol or a dated amendment |
-| Control / baseline / ablation | comparisons that show whether training, not luck, did it | random and untrained policies (controls), moving script (baseline), single-change diagnostics (ablations) |
+| Control / baseline / ablation | comparisons that show whether training, not luck, did it | random and untrained policies (controls), moving script (baseline), single-change interventions (ablation-style diagnostics; only observer vs world input removes a component) |
 | Arena step | one simulation tick in one of the parallel arenas | environment frames counted across all arenas |
 <!-- END GENERATED:glossary -->
 
@@ -420,7 +421,8 @@ Full definitions: [what the quantities mean](reports/summary.md#what-the-quantit
 
 - PPO, MAPPO and TorchRL: [Schulman et al. 2017](https://arxiv.org/abs/1707.06347v2), [Yu et al. 2021](https://arxiv.org/abs/2103.01955), [TorchRL multi-agent PPO tutorial](https://docs.pytorch.org/rl/stable/tutorials/multiagent_ppo.html).
 - GAE: [Schulman et al. 2015](https://arxiv.org/abs/1506.02438).
-- Shooter self-play: [Sample Factory (Petrenko et al. 2020)](https://proceedings.mlr.press/v119/petrenko20a/petrenko20a.pdf), [Quake III capture the flag (Jaderberg et al. 2019)](https://arxiv.org/abs/1807.01281), [Unity ML-Agents DodgeBall](https://unity.com/blog/engine-platform/ml-agents-plays-dodgeball), [MA-POCA](https://arxiv.org/abs/2111.05992).
+- Shooter self-play: [Sample Factory (Petrenko et al. 2020)](https://proceedings.mlr.press/v119/petrenko20a/petrenko20a.pdf), [Quake III capture the flag (Jaderberg et al. 2019)](https://arxiv.org/abs/1807.01281).
+- Team observations and credit assignment (for later stages): [Unity ML-Agents DodgeBall](https://unity.com/blog/engine-platform/ml-agents-plays-dodgeball), [MA-POCA](https://arxiv.org/abs/2111.05992).
 - Reward shaping: [Ng, Harada and Russell 1999](https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf).
 - Evaluation statistics: [Colas et al. 2018](https://arxiv.org/abs/1806.08295), [Agarwal et al. 2021](https://arxiv.org/abs/2108.13264).
 - Rendering: [Ursina](https://github.com/pokepetter/ursina) on Panda3D.

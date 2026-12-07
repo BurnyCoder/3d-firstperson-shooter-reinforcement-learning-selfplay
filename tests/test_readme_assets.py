@@ -52,6 +52,13 @@ def test_registered_verdicts_agree_with_recorded_flags(results):
     assert results["confirmation"]["acceptance"] is False  # Local: the moving-script gate failed.
 
 
+def test_gain_decompositions_sum_to_recorded_totals(results):
+    """Local: per-opponent parts add up to the registered contrasts; global: README attributions cannot drift from totals."""
+    by_id = {row["id"]: row for row in results["contrasts"]}
+    assert sum(part["delta"] for part in results["observer_parts"].values()) == pytest.approx(by_id["A-DIAG-EGO-R1"]["delta"])
+    assert sum(results["gain_parts"].values()) == pytest.approx(results["confirmation"]["mean_improvement"])
+
+
 def test_inject_replaces_blocks_and_is_idempotent():
     """Local: only marked text changes; global: regeneration is safe to repeat."""
     text = "a\n<!-- BEGIN GENERATED:x -->\nold\n<!-- END GENERATED:x -->\nb\n"

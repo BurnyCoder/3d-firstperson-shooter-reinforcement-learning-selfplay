@@ -39,9 +39,12 @@
 
   <section id="scores">
     <h2>Method vs baselines and controls</h2>
-    <p class="note" data-lay="Score per round: win 1, draw ½, loss 0. Bars are the median of the 3 trained models; dots are the individual models. Dashed marks are the pass lines fixed before the experiment."
-       data-expert="Held-out test split, deterministic (argmax) actions, paired world seeds × both spawn ends for the random opponent; deterministic opponents yield one trajectory per spawn end per model. Bars: median over n = 3 independent models; dots: per-model scores; dashes: registered gates on the median."></p>
-    <div class="controls"><label>Show <select id="score-endpoint"><option value="both">before and after training</option><option value="final">after training only</option><option value="initial">before training only</option></select></label></div>
+    <p class="note" data-lay="Score per round: win 1, draw ½, loss 0. Bars are the median of the 3 trained models; dots are the individual models. Dashed marks are the pass lines fixed before the experiment. The default view is the one the pass lines were set for."
+       data-expert="Bars: median over n = 3 independent models; dots: per-model scores; hover or the table gives W/D/L and the number of matches. Random-opponent matches use paired world seeds × both spawn ends. Default view: held-out test split, argmax actions, the only view with registered gates."></p>
+    <div class="controls"><label>Split <select id="score-split"><option value="test">held-out test</option><option value="validation">validation</option></select></label>
+      <label>Actions <select id="score-mode"><option value="deterministic">argmax (primary)</option><option value="stochastic">sampled (secondary)</option></select></label>
+      <label>Show <select id="score-endpoint"><option value="both">before and after training</option><option value="final">after training only</option><option value="initial">before training only</option></select></label></div>
+    <p id="score-context" class="note"></p>
     <div id="score-chart" class="chart" role="img" aria-label="Median and per-model test scores per opponent"></div>
     <details><summary>Table view (wins / draws / losses per model)</summary><div id="score-table"></div></details>
   </section>

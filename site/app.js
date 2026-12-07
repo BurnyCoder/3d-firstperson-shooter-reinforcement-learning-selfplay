@@ -62,25 +62,39 @@ function tiles(data) {
   box.append(verdict);
 }
 
+const SCORE_CONTEXT = {  // Local: what each split/action-mode view means; wording follows docs/duel-protocol.md.
+  test: "Held-out test worlds, opened only after the deployment seed was frozen.",
+  validation: "Validation worlds chose the deployment seed (highest mean validation score), so they are not held out.",
+  deterministic: "Primary evaluation: argmax actions; the untrained-policy and script opponents are deterministic, so each gives one trajectory per spawn end.",
+  stochastic: "Secondary, separately labelled evaluation: actions sampled from the policy; the untrained-policy opponent also samples, so it is evaluated over paired world seeds." };
+
+function scoreView() {
+  // Local: the selected split and action mode; global: model.evaluations[split][mode][endpoint] holds one committed summary each.
+  return { split: $("score-split").value, action: $("score-mode").value };
+}
+
 function scoreChart(data) {
   // Local: median bars plus per-model dots per opponent; global: method vs controls (random, untrained) and baseline (script).
-  const mode = $("score-endpoint").value, traces = [], shapes = [], annotations = [];
+  const mode = $("score-endpoint").value, { split, action } = scoreView(), traces = [], shapes = [], annotations = [];
+  const registered = split === "test" && action === "deterministic";  // Local: the gates were registered only for this view.
+  $("score-context").textContent = `${SCORE_CONTEXT[split]} ${SCORE_CONTEXT[action]} ${registered ? "Dashed lines: registered gates on the median." : "No gate is registered for this view, so none is drawn."}`;
+  const view = (model, endpoint) => model.evaluations[split][action][endpoint];
   const endpoints = mode === "both" ? [["initial", -0.2, COLORS.before, "Before training"], ["final", 0.2, COLORS.learner, "After training"]]
     : [[mode, 0, mode === "final" ? COLORS.learner : COLORS.before, mode === "final" ? "After training" : "Before training"]];
   for (const [endpoint, offset, color, name] of endpoints) {
-    const medians = OPPONENTS.map(([key]) => median(data.models.map((m) => m[endpoint].baselines[key].score)));
+    const medians = OPPONENTS.map(([key]) => median(data.models.map((m) => view(m, endpoint).baselines[key].score)));
     traces.push({ type: "bar", x: OPPONENTS.map((_, i) => i + offset), y: medians, width: mode === "both" ? 0.36 : 0.5, name: `${name} (median of ${data.models.length})`,
       marker: { color, line: { color: "#ffffff", width: 2 } }, hovertemplate: `${name} median: %{y:.3f}<extra></extra>` });
     data.models.forEach((model, s) => {
       const [hue, , symbol] = SEED_STYLE[s];
       traces.push({ type: "scatter", mode: "markers", name: `Seed ${model.seed}`, legendgroup: `seed${s}`, showlegend: endpoint === endpoints[endpoints.length - 1][0],
-        x: OPPONENTS.map((_, i) => i + offset + (s - 1) * 0.09), y: OPPONENTS.map(([key]) => model[endpoint].baselines[key].score),
-        customdata: OPPONENTS.map(([key]) => { const b = model[endpoint].baselines[key]; return [b.wins, b.draws, b.losses, b.matches]; }),
+        x: OPPONENTS.map((_, i) => i + offset + (s - 1) * 0.09), y: OPPONENTS.map(([key]) => view(model, endpoint).baselines[key].score),
+        customdata: OPPONENTS.map(([key]) => { const b = view(model, endpoint).baselines[key]; return [b.wins, b.draws, b.losses, b.matches]; }),
         marker: { color: hue, symbol, size: 10, line: { color: "#ffffff", width: 2 } },
         hovertemplate: `Seed ${model.seed}, ${name.toLowerCase()}<br>score %{y:.3f}<br>W/D/L %{customdata[0]}/%{customdata[1]}/%{customdata[2]} of %{customdata[3]}<extra></extra>` });
     });
   }
-  OPPONENTS.forEach(([key], i) => {
+  if (registered) OPPONENTS.forEach(([key], i) => {
     shapes.push({ type: "line", x0: i - 0.45, x1: i + 0.45, y0: data.gates[key], y1: data.gates[key], line: { color: COLORS.gate, width: 2, dash: "dash" } });
     annotations.push({ x: i - 0.45, y: data.gates[key], text: `gate ≥ ${data.gates[key]}`, showarrow: false, xanchor: "left", yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)", font: { size: 11, color: COLORS.gate } });
   });
@@ -91,14 +105,14 @@ function scoreChart(data) {
 
 function scoreTable(data) {
   // Local: the same values as a table; global: nothing is reachable only by hovering.
-  const table = el("table"), head = el("tr");
-  ["Model", "Checkpoint", ...OPPONENTS.map(([, label]) => `${label}: score (W/D/L)`), "Equal-weight score"].forEach((t, i) => head.append(el("th", t, i > 1 ? "num" : undefined)));
+  const table = el("table"), head = el("tr"), { split, action } = scoreView();
+  ["Model", "Checkpoint", ...OPPONENTS.map(([, label]) => `${label}: score (W/D/L of n)`), "Equal-weight score"].forEach((t, i) => head.append(el("th", t, i > 1 ? "num" : undefined)));
   table.append(head);
   for (const model of data.models) for (const endpoint of ["initial", "final"]) {
-    const row = el("tr");
+    const row = el("tr"), summary = model.evaluations[split][action][endpoint];
     row.append(el("td", `Seed ${model.seed}`), el("td", endpoint === "final" ? "after training" : "before training"));
-    for (const [key] of OPPONENTS) { const b = model[endpoint].baselines[key]; row.append(el("td", `${fmt(b.score)} (${b.wins}/${b.draws}/${b.losses})`, "num")); }
-    row.append(el("td", fmt(model[endpoint].score), "num"));
+    for (const [key] of OPPONENTS) { const b = summary.baselines[key]; row.append(el("td", `${fmt(b.score)} (${b.wins}/${b.draws}/${b.losses} of ${b.matches})`, "num")); }
+    row.append(el("td", fmt(summary.score), "num"));
     table.append(row);
   }
   $("score-table").replaceChildren(table);
@@ -242,6 +256,7 @@ async function main() {
   applyWording(data);
   tiles(data);
   $("score-endpoint").addEventListener("change", () => scoreChart(data));
+  for (const id of ["score-split", "score-mode"]) $(id).addEventListener("change", () => { scoreChart(data); scoreTable(data); });
   scoreChart(data); scoreTable(data); contrastChart(data); uncertaintyChart(data);
   const metric = $("curve-metric");
   Object.keys(data.curves[0]).filter((k) => k !== "seed" && k !== "arena_steps").forEach((k) => { const o = el("option", CURVE_LABELS[k] || k); o.value = k; metric.append(o); });

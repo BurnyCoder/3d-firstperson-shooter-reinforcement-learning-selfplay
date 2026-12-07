@@ -11,6 +11,7 @@ from pathlib import Path  # Local: repository-relative evidence paths.
 
 import pytest  # Local: explicit failure assertions for malformed marker blocks.
 
+from ministrike.experiments import overview_figures  # Local: README/site overview figure renderers.
 from ministrike.experiments import readme_results  # Local: loader, block renderer and marker injection.
 from ministrike.experiments import site_data  # Local: interactive-site payload builder.
 
@@ -99,3 +100,23 @@ def test_site_data_contains_scores_curves_and_traces(results):
     step = data["traces"][0]["steps"][0]["players"][0]
     assert {"x", "z", "yaw", "health", "ammo", "visible", "control"} <= set(step)
     json.dumps(data, allow_nan=False)  # Local: browsers' JSON.parse rejects NaN, so the payload must be strict JSON.
+
+
+def test_site_score_explorer_has_every_split_and_action_mode(results):
+    """Local: validation/test x argmax/sampled x initial/final all present; global: the default view equals the headline record."""
+    model = site_data.build_site_data(results, ROOT)["models"][0]
+    assert {(split, mode, endpoint) for split, modes in model["evaluations"].items() for mode, ends in modes.items()
+            for endpoint in ends} == {(s, m, e) for s in ("validation", "test") for m in ("deterministic", "stochastic")
+                                       for e in ("initial", "final")}
+    assert model["evaluations"]["test"]["deterministic"]["final"] == read(CONFIRM / "seed5101/final_test.json")["summary"]
+    sampled = read(CONFIRM / "seed5101/final_validation_stochastic.json")["summary"]
+    assert model["evaluations"]["validation"]["stochastic"]["final"] == sampled
+
+
+def test_overview_figures_render_and_match_committed_svgs(results, tmp_path):
+    """Local: every overview figure writes a non-empty PNG; global: committed SVGs are current (fixed hash salt, no date)."""
+    overview_figures.render_all(results, tmp_path)
+    names = ("architecture", "method-vs-baselines", "trace-examples-end0", "trace-examples-end1", "paper-x-summary", "paper-poster")
+    for name in names:
+        assert (tmp_path / f"{name}.png").stat().st_size > 10_000, name
+        assert (tmp_path / f"{name}.svg").read_bytes() == (ROOT / f"docs/figures/{name}.svg").read_bytes(), name

@@ -72,8 +72,14 @@ def load_results(root):
         folder = f"{CONFIRM}/seed{seed}"
         initial, final = load(f"{folder}/initial_test.json"), load(f"{folder}/final_test.json")
         final_rounds += final["rounds"]
+        # Local: every registered split x action-mode x endpoint summary, for the site's score explorer. Global: the
+        # protocol reports deterministic (primary) and stochastic (secondary) analyses separately (docs/duel-protocol.md).
+        evaluations = {split: {mode: {endpoint: load(f"{folder}/{endpoint}_{split}{suffix}.json")["summary"]
+                                      for endpoint in ("initial", "final")}
+                               for mode, suffix in (("deterministic", ""), ("stochastic", "_stochastic"))}
+                       for split in ("validation", "test")}
         models.append({"seed": seed, "config": load(f"{folder}/config.json"), "result": load(f"{folder}/result.json"),
-                       "initial": initial["summary"], "final": final["summary"],
+                       "initial": initial["summary"], "final": final["summary"], "evaluations": evaluations,
                        "initial_traces": initial["traces"], "final_traces": final["traces"],
                        "initial_rounds": initial["rounds"], "final_rounds": final["rounds"],
                        "improvement": analysis["test"]["deterministic"]["models"][index]["improvement"],
@@ -303,7 +309,11 @@ def eval_table(results):
               f"Each diagnostic was registered before it ran, but after the earlier failures, so the sequence was adaptive.", "",
               f"**Power (assumption-based, published before confirmation):** a two-sided paired t test with "
               f"{results['power'][0]['models']} models and true effect {results['power'][0]['effect']:g} has power {power} "
-              "(assumed between-model SD). This is a sensitivity calculation, not estimated power."]
+              "(assumed between-model SD). This is a sensitivity calculation, not estimated power.", "",
+              # Local: the legacy suite has training records only; global: no evaluation row is invented for it.
+              f"**Legacy 5v5:** the {len(results['deferred'])} deferred runs stopped before their registered final "
+              "tournaments, so they have no evaluation row; their partial training status is in the "
+              "[run matrix](#run-matrix) and the [deferred-suite report](reports/deferred-5v5/README.md)."]
     return "\n".join(lines)
 
 

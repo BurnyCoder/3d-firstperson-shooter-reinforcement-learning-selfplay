@@ -42,7 +42,7 @@ def build_site_data(results, root):
     """Local: assemble scores, contrasts, curves and traces; global: one payload for every interactive view."""
     root, models, curves, traces = Path(root), [], [], []
     for model in results["models"]:
-        models.append({key: model[key] for key in ("seed", "initial", "final", "improvement", "validation_score")})
+        models.append({key: model[key] for key in ("seed", "evaluations", "improvement", "validation_score")})
         rows, _ = parse_metrics((root / CONFIRM / f"seed{model['seed']}/metrics.jsonl").read_bytes())
         derived = interval_metrics(rows)
         curves.append({"seed": model["seed"], "arena_steps": [row["frames"] for row in derived],

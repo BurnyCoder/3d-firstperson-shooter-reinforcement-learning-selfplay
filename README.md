@@ -111,6 +111,8 @@ The random and initial-policy columns are the **controls**; the moving script is
 Validation rows use seed 5201 and validation worlds; the confirmation row uses fresh seeds and test worlds. Bootstrap intervals measure match noise for fixed weights and hold 2-trajectory deterministic cells fixed; only the confirmation row's "Student-t over 3 independent models" interval reflects retraining variability. Do not rank rows across splits. Each diagnostic was registered before it ran, but after the earlier failures, so the sequence was adaptive.
 
 **Power (assumption-based, published before confirmation):** a two-sided paired t test with 3 models and true effect 0.2 has power 0.908 at SD 0.05, 0.471 at SD 0.1, 0.179 at SD 0.2 (assumed between-model SD). This is a sensitivity calculation, not estimated power.
+
+**Legacy 5v5:** the 6 deferred runs stopped before their registered final tournaments, so they have no evaluation row; their partial training status is in the [run matrix](#run-matrix) and the [deferred-suite report](reports/deferred-5v5/README.md).
 <!-- END GENERATED:eval-table -->
 
 ## Where it got better or worse

@@ -1,0 +1,31 @@
+# Local context: publish the static interactive results site to GitHub Pages on every push to main.
+# Global context: the site only re-plots committed evidence; scripts/assemble_site.sh copies site/, docs/figures and
+# docs/media into one artifact, so no binary is duplicated in git. Official custom-workflow pattern:
+# https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - run: bash scripts/assemble_site.sh _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

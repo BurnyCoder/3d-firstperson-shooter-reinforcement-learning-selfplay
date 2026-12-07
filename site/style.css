@@ -1,0 +1,42 @@
+/* Local: layout and typography for the results site. Global: light theme with recessive chrome so data marks lead;
+   colors are the Okabe-Ito set used by the matplotlib figures (validated for colour-vision deficiency). */
+:root { --ink: #1d1d1f; --muted: #5a5a60; --line: #d9d9de; --surface: #ffffff; --wash: #f5f5f7;
+        --blue: #0072B2; --orange: #E69F00; --green: #009E73; --vermillion: #D55E00; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--wash); }
+header, main { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 28px; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 6px; }
+h2 { font-size: 1.25rem; margin: 0 0 8px; }
+a { color: var(--blue); }
+.byline { color: var(--muted); margin: 0 0 12px; }
+.toggle { display: inline-block; margin-bottom: 4px; font-size: .9rem; background: var(--surface); border: 1px solid var(--line);
+          border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 16px 0; }
+.note { color: var(--muted); font-size: .92rem; margin: 0 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.tile .value { font-size: 1.8rem; font-weight: 650; line-height: 1.2; }
+.tile .label { font-size: .88rem; color: var(--muted); }
+.tile .verdict { font-size: .88rem; font-weight: 600; margin-top: 4px; }
+.pass { color: #00734f; } .fail { color: #a04000; }
+.media-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+figure { margin: 0; } figure img, figure video { width: 100%; height: auto; border-radius: 8px; background: #000; }
+figcaption { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+img.wide { width: 100%; height: auto; display: block; margin: 8px 0; background: var(--surface); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 6px 0 10px; font-size: .92rem; }
+select, button { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+button { cursor: pointer; min-width: 70px; }
+input[type=range] { flex: 1 1 320px; }
+.chart { width: 100%; height: 420px; } .chart.tall { height: 470px; } .chart.square { height: 520px; } .chart.small { height: 220px; }
+.trace-row { display: grid; grid-template-columns: minmax(320px, 1.1fr) minmax(280px, 1fr); gap: 16px; }
+@media (max-width: 800px) { .trace-row { grid-template-columns: 1fr; } }
+.outcome { font-weight: 600; margin: 0 0 6px; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; }
+td.num, th.num { text-align: right; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dt { font-weight: 600; } dd { margin: 0; }
+code { background: var(--wash); padding: 1px 4px; border-radius: 4px; }
+details { margin-top: 8px; } summary { cursor: pointer; color: var(--blue); }
+#source-list { font-size: .82rem; word-break: break-all; }

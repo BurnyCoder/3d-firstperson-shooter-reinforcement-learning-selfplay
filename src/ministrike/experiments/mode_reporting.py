@@ -73,9 +73,24 @@ def audit_modes(root):
 def save_figure(figure, path):
     """Local: export the identical figure to raster and vector; global: release resources between artifacts."""
     from matplotlib import pyplot as plt
-    for suffix in ("png", "svg"):
-        figure.savefig(path.with_suffix(f".{suffix}"), dpi=160, facecolor="white")
+    for suffix in ("png", "svg"):  # Local: omit the SVG date so unchanged inputs reproduce identical bytes.
+        figure.savefig(path.with_suffix(f".{suffix}"), dpi=160, facecolor="white",
+                       metadata={"Date": None} if suffix == "svg" else None)  # https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.savefig.html
     plt.close(figure)
+
+
+def draw_trace(path_axis, health_axis, trace, side):
+    """Local: draw one recorded duel trace as a top-down path and health line; global: shared by every trace figure."""
+    for player, label, color in ((side, "Learner", "#0072B2"), (1 - side, "Opponent", "#D55E00")):
+        positions = np.array([step["players"][player]["position"] for step in trace["steps"]])  # Local: recorded, not re-simulated.
+        path_axis.plot(positions[:, 0], positions[:, 2], color=color, linewidth=1.2, label=label)
+        path_axis.scatter(*positions[0, [0, 2]], color=color, marker="o", s=20)  # Local: circle = first position.
+        path_axis.scatter(*positions[-1, [0, 2]], color=color, marker="x", s=30)  # Local: cross = last pre-action position.
+        health_axis.plot([step["tick"] / 20 for step in trace["steps"]],
+                         [step["players"][player]["health"] for step in trace["steps"]], color=color)  # Local: 20 Hz ticks to seconds.
+    path_axis.set(xlim=(-7, 7), ylim=(-7, 7), aspect="equal", xlabel="x (m)", ylabel="z (m)")  # Local: the 14 m duel arena.
+    health_axis.set(xlim=(0, 20), ylim=(-5, 105), xlabel="Time (s)", ylabel="Health before action")  # Local: 20 s round cap.
+    health_axis.grid(alpha=.2)
 
 
 def mode_figures(cells, analysis, destination):
@@ -117,17 +132,8 @@ def mode_figures(cells, analysis, destination):
             for column, mode in enumerate(MODES):
                 trace = next(trace for trace in modes[mode]["traces"] if trace["side"] == side)
                 row = next(row for row in modes[mode]["rounds"] if row["side"] == side and row["seed"] == trace["seed"])
-                for player, label, color in ((side, "Learner", "#0072B2"), (1 - side, "Opponent", "#D55E00")):
-                    positions = np.array([step["players"][player]["position"] for step in trace["steps"]])
-                    axes[0, column].plot(positions[:, 0], positions[:, 2], color=color, linewidth=1.2, label=label)
-                    axes[0, column].scatter(*positions[0, [0, 2]], color=color, marker="o", s=20)
-                    axes[0, column].scatter(*positions[-1, [0, 2]], color=color, marker="x", s=30)
-                    axes[1, column].plot([step["tick"] / 20 for step in trace["steps"]],
-                                         [step["players"][player]["health"] for step in trace["steps"]], color=color)
-                axes[0, column].set(xlim=(-7, 7), ylim=(-7, 7), aspect="equal", xlabel="x (m)", ylabel="z (m)",
-                                    title=f"{mode} | score {row['score']:g} | {row['reason']}")
-                axes[1, column].set(xlim=(0, 20), ylim=(-5, 105), xlabel="Time (s)", ylabel="Health before action")
-                axes[1, column].grid(alpha=.2)
+                draw_trace(axes[0, column], axes[1, column], trace, side)
+                axes[0, column].set_title(f"{mode} | score {row['score']:g} | {row['reason']}")
             axes[0, 0].legend(fontsize=8)
             figure.suptitle(f"{reward}, learner spawn end {side}, fixed trace seed 3000000", fontsize=15)
             figure.text(.06, .015, "All prospectively selected traces shown. Circle = first position; cross = last pre-action position. "

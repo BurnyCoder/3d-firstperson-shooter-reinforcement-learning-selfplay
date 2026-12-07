@@ -12,7 +12,7 @@ The checkpoint was selected by validation before final testing, as recorded in t
 - Format: H.264, 1280 × 720, 24 seconds, no audio; 1,065,525 bytes. Capture targeted 30 frames/s; the file contains 716 frames (29.833 frames/s on average). Resolution and encoding settings are presentation choices, not learning parameters.
 - Match seed: `111`. Recording starts during an already running session; reproducing the commands does not reproduce the exact wall-clock capture boundary.
 
-After the [README setup](../../README.md#methodology-and-quick-start), download and launch the checkpoint:
+After the [README setup](../../README.md#install), download and launch the checkpoint:
 
 ```powershell
 uv run hf download BurnyCoder/ministrike-duel-fixed-v1-seed5101 --local-dir artifacts/models/duel-seed5101
@@ -26,6 +26,10 @@ ffmpeg -hide_banner -f gdigrab -framerate 30 -draw_mouse 0 -i "title=MiniStrike 
 ```
 
 The encoder was FFmpeg `N-124716-g054dffd133-20260531`. H.264 follows [GitHub's compatibility recommendation](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files). The README player uses a public GitHub video attachment; the identical MP4 remains in this directory for cloning and download. [GitHub CLI's attachment support](https://github.blog/changelog/2026-09-01-github-cli-media-in-issues-pull-requests-and-comments/) provides the upload without an additional hosting service.
+
+## README GIF
+
+[duel-gameplay.gif](duel-gameplay.gif) is the first 10 seconds of the MP4 above, converted for inline README display; it adds no new gameplay. `uv run python scripts/build_readme_assets.py` regenerates it through `gameplay_gif` in [overview_figures.py](../../src/ministrike/experiments/overview_figures.py): 12 frames/s, 640 pixels wide, Lanczos scaling, and a 128-colour palette from FFmpeg's [`palettegen`/`paletteuse`](https://ffmpeg.org/ffmpeg-filters.html#palettegen-1) filters with Bayer dithering. The committed file (640 × 360, 120 frames, 1,853,536 bytes) was produced with FFmpeg `N-127043-g5a54fcf75e-20260930`, SHA256 `9773234193f7a446a5ab77d4023958d273046eeac2f0b70e2b47719795383062`. Other FFmpeg builds may encode different bytes from the same frames. The step looks for FFmpeg on `PATH` outside the virtual environment, because the Panda3D tools ship an older `ffmpeg.exe` without the needed options; set `CSRL_FFMPEG` to choose a specific executable. Without FFmpeg, the step logs a warning and keeps the committed GIF.
 
 ## Verification
 

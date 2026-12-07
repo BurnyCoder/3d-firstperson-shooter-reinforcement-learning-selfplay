@@ -39,7 +39,7 @@ The [logger](../src/ministrike/learning/environment.py) records cumulative learn
 
 Reward-component sums can be negative; signed axes retain that evidence. In particular, R2's undiscounted potential stream is not constrained to have positive mean. The discounted telescoping test required by the [protocol](duel-protocol.md) is a separate mathematical check, not something inferred from this graph. All time-series lines show every logged interval without smoothing or independent-model confidence bands. Fractions use the full 0-to-1 scale. Missing reward telemetry in older runs is not reconstructed from outcome counters.
 
-The architecture visualization remains in the [README data-flow graph](../README.md#features-and-technologies); the selected actor/critic dimensions are specified beside the methodology and in the [protocol](duel-protocol.md). Plot generation reuses one renderer for loss and activity curves, and consumes the same byte snapshots so live appends cannot give the two galleries different inputs.
+The architecture visualizations are in the [README architecture section](../README.md#architecture); the selected actor/critic dimensions are specified beside the methodology and in the [protocol](duel-protocol.md). Plot generation reuses one renderer for loss and activity curves, and consumes the same byte snapshots so live appends cannot give the two galleries different inputs.
 
 ## Reproduce and audit
 
@@ -70,3 +70,17 @@ The [completed input intervention](../reports/duel-fixed-v1/egocentric-v1/README
 The [three-model confirmation](../reports/duel-fixed-v1/confirmation/README.md) adds **33 PNG/SVG chart pairs**, bringing the saved experimental galleries to **135 pairs**, plus nine native screenshot PNGs. There are four loss views, 20 reward/combat/behavior/self-play/optimizer views, four validation/test endpoint views, four spawn/outcome breakdowns and one model-versus-match uncertainty view. All seeds and both evaluation modes remain visible. Endpoint x positions use actual arena-step counts; proportions retain their 0-to-1 scales.
 
 `uv run python scripts/report_confirmation.py --input reports/duel-fixed-v1/confirmation/data --output runs/reproduced-confirmation` reproduces these analyses from the committed raw records without gameplay or optimization. [Audit and input/figure hashes](../reports/duel-fixed-v1/confirmation/audit.json) and adjacent plotted-value JSON identify sources and checkpoint hashes. Conditional paired-match intervals and three-model t intervals are separately labeled; deterministic initial/script controls each have two unique trajectories. The registered moving-script gate failed despite the aggregate improvement. [Native images and scope](../reports/duel-fixed-v1/confirmation/native/README.md).
+
+## README overview figures (post-hoc, descriptive)
+
+`uv run python scripts/build_readme_assets.py` re-plots frozen, committed Stage A records into [`docs/figures/`](figures/) (PNG and SVG). These are presentation figures added after all results were opened. They are not new evaluations, they add no acceptance criteria, and they reuse the registered gates and interval types unchanged. Inputs are read by `load_results` in [readme_results.py](../src/ministrike/experiments/readme_results.py), which records each source path and SHA256 in `site/data/results.json`.
+
+| Figure | Content and inputs |
+|---|---|
+| `architecture` | Actor/critic/PPO/snapshot-pool block diagram. Layer widths and observation/action sizes are read from the instantiated networks and `match_spec("duel-fixed-v1")`. |
+| `method-vs-baselines` | (a) Median and per-seed final-test scores before and after training against random actions, the untrained policy and the moving script, with gates. (b) Every registered contrast with its 95% interval, threshold, split and interval type. Inputs: confirmation `analysis.json`, per-seed test records and each diagnostic's analysis file. |
+| `trace-examples-end0`, `trace-examples-end1` | All prospectively fixed first test trace seeds of confirmation seed 5101 (untrained vs trained, three opponents). Top-down paths and health use the shared `draw_trace` renderer from `mode_reporting.py`. |
+| `paper-x-summary`, `paper-poster` | One-image summary and poster composed from the same panels and numbers. |
+
+SVG output omits the creation date and uses a fixed `svg.hashsalt`, so unchanged inputs regenerate identical bytes. The same command refreshes the README's generated blocks; `--check` and `tests/test_readme_assets.py` fail if they are stale.
+

@@ -10,7 +10,7 @@ const OPPONENTS = [["random", "Random actions"], ["initial", "Untrained policy"]
 const CURVE_LABELS = { loss: "Total PPO loss", policy_loss: "Policy (clipped surrogate) loss", critic_loss: "Critic (value) loss",
   entropy: "Policy entropy", approx_kl: "Approximate KL divergence", clip_fraction: "Clip fraction", gradient_norm: "Gradient norm",
   reward_outcome: "Outcome reward per arena step", reward_damage: "Net-damage reward per arena step", reward_total: "Total reward per arena step",
-  round_score: "Training round score (vs pool)", accuracy: "Hit accuracy", kills_rate: "Kills per arena step" };
+  round_score: "Training round score (vs pool)", accuracy: "Hit accuracy (hits / shots)", kills_rate: "Kills per 1,000 arena steps" };  // Local: training_plot_metrics scales *_rate by 1000.
 const LAYOUT = { font: { family: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", size: 13, color: "#1d1d1f" },
   paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff", margin: { l: 60, r: 20, t: 30, b: 50 } };
 const CONFIG = { displaylogo: false, responsive: true };

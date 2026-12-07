@@ -49,3 +49,17 @@ Claims the agent verified as correct without change: every generated number agai
 A code review on the PR found that the site's kill-rate curve was labelled per arena step while the plotted value is per 1,000 steps. This was fixed in `c79451c`; the reviewer's thread was answered and resolved.
 
 The X summary and poster were then re-rendered and inspected: no text overlaps, and the hedged wording is generated from the same results as the README.
+
+## 3. Plan-completion check (2026-12-07)
+
+After the merge, every item in the approved plan was checked again against the repository and the live site. Three items were incomplete and were fixed in a follow-up PR:
+
+| Plan item | Gap | Fix |
+|---|---|---|
+| Site score explorer with validation/test, deterministic/stochastic and initial/final toggles | Only the before/after toggle existed | Added split and action-mode selectors backed by all 24 committed per-seed summaries (3 seeds × validation/test × argmax/sampled × initial/final). Gates are drawn only for the registered view (test, argmax), and a caption says why. The site medians were checked against `analysis.json` for all four views. |
+| Test that each figure function writes a non-empty PNG | Missing | `test_overview_figures_render_and_match_committed_svgs` renders all six overview figures, checks each PNG, and requires each SVG to equal the committed bytes. |
+| Legacy 5v5 in the evaluation table | Absent without explanation | A generated note says the deferred runs stopped before their registered final tournaments, so they have no evaluation row, and links the run matrix and deferred-suite report. |
+
+Deliberate deviation: the plan listed badges for the site, paper and Hugging Face collection. These are text links on the line below the CI badge, so the same links are not duplicated as images.
+
+Re-verified: all old README links and command lines are present (scripted comparison with the pre-restructure README); 119 tests pass; two consecutive builds are byte-identical; the GIF is 1.85 MB (limit 8 MB).
